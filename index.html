@@ -495,7 +495,7 @@
 
       const allMessages = showOldMessages
         ? [...oldMessages, ...newMessages]
-        : newMessages.slice(-20);
+        : newMessages.slice(-100);
 
       allMessages.forEach(t => {
         list.appendChild(createMessageElement(t));

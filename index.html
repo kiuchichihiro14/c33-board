@@ -495,7 +495,7 @@
 
       const allMessages = showOldMessages
         ? [...oldMessages, ...newMessages]
-        : newMessages.slice(-100);
+        : newMessages.slice(-20);
 
       allMessages.forEach(t => {
         list.appendChild(createMessageElement(t));
@@ -507,7 +507,7 @@
     ========================= */
     msgRef
       .orderBy("time","desc")
-      .limit(20)
+      .limit(200)
       .onSnapshot(snapshot => {
       const newMessages = [];
 

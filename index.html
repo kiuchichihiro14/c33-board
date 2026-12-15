@@ -429,7 +429,7 @@
         const snapshot = await msgRef
           .orderBy("time", "desc")
           .startAfter(lastVisible)
-          .limit(50)
+          .limit(1000)
           .get();
 
         const oldMessages = [];

@@ -72,11 +72,12 @@
 
     #messages li {
       background: var(--panel);
-      margin: 4px 0;
-      padding: 8px;
+      margin: 6px 0;
+      padding: 10px;
       border-radius: 8px;
       overflow-wrap: anywhere;
       word-break: break-word;
+      line-height: 1.5;
     }
 
     input,
@@ -93,6 +94,7 @@
 
     textarea {
       min-height: 80px;
+      resize: vertical;
     }
 
     button {
@@ -112,6 +114,7 @@
 
     .sabisii {
       color: #999;
+      font-size: 0.85em;
     }
 
     .blue {
@@ -168,8 +171,8 @@
   <div id="app" style="display:none;">
     <div class="main">
 
-      <h2>1H簡易掲示板(旧c33簡易掲示板) Ver-2.3</h2>
-      <h4 id="userCount">現在の参加者数: 0人 ※調整中</h4>
+      <h2>1H簡易掲示板(旧c33簡易掲示板) Ver-2.31</h2>
+      <h4 id="userCount">現在の参加者数: ふぃっしゅ数バージョン7人 ※調整中</h4>
       <h2>高校卒業まで : <span id="countdown"></span></h2>
 
       <header>
@@ -181,21 +184,16 @@
           アップデート情報
         </div>
         <div class="accordion-content">
-          <h3>Ver-2.2アップデート情報</h3>
+          <h3>Ver-2.31アップデート情報</h3>
           <ul>
-            <li>・色付きタグ機能の説明を追加</li>
+            <li>・改行に対応しました（Shift + Enter で改行できます）</li>
+            <li>・すべての投稿を最初から表示するようにしました</li>
             <br>
-            <li> サイト上部にあります。</li>
-            <br>
-            <li>・テーマ色のランダム変化</li>
-            <br>
-            <li> ページを最新するごとにテーマが変わります。</li>
-            <li> テーマ色によっては一部の文章が読みづらくなっています。</li>
-            <li> そのような場合にはページを最新してください。</li>
-            <br>
+            <li>・色付きタグ機能の説明を追加（サイト上部にあります）</li>
+            <li>・テーマ色のランダム変化（読みづらい場合は再読み込みしてください）</li>
             <li>・二段階パスワード制の導入</li>
-            <br>
-            <li> サイトに入るためのパスワードと投稿権限用のパスワードを追加しました。</li>
+            <li>・改行できるように変更</li>
+            <li>・2026年の間だけ過去の投稿がすべて見れるように設定を変更</li>
             <br>
           </ul>
 
@@ -225,11 +223,9 @@
 
       <h3>投稿フォーム</h3>
 
-      <button onclick="toggleOldMessages()">過去の投稿を表示 / 非表示</button>
-
       <div class="toukou">
         <input id="name" maxlength="15" placeholder="名前（15文字以内）">
-        <textarea id="msg" placeholder="メッセージ"></textarea>
+        <textarea id="msg" placeholder="メッセージ（Shift + Enter で改行 / Enter で送信）"></textarea>
         <input id="postPass" type="password" placeholder="投稿パスワード">
         <button onclick="sendMessage()">投稿</button>
       </div>
@@ -293,7 +289,10 @@
             </p>
           </div>
         </div>
-        <h5>chihiro ga tukuri masita.</h5>
+        <h5>chihiro ga tukuri masitayo.</h5>
+        <h5>kotti mo mite ne. ↓</h5>
+        <a href="https://unityroom.com/games/my_ball_game">ボール転がす奴</a>
+        <a href="https://unityroom.com/games/zyanpumohituyou">ただあるくだけ。(噓)</a>
       </footer>
 
     </div>
@@ -314,7 +313,6 @@
 
     const POST_PASSWORD = "3141592653589"; // ←好きに変えてOK
     const VIEW_PASSWORD = "kamakiri-1H"; // ←好きに変更
-    let lastVisible = null;
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
@@ -396,12 +394,8 @@
     }
 
     /* =========================
-       📌 UI STATE & HELPERS
+       📌 HELPERS
     ========================= */
-    let showOldMessages = false;
-    let oldMessagesCache = [];
-    let currentNewMessages = [];
-
     function formatTimeAgo(timestamp) {
       if (!timestamp) return "不明";
       const now = Date.now();
@@ -420,37 +414,7 @@
     }
 
     /* =========================
-       📌 OLD MESSAGE TOGGLE
-    ========================= */
-    async function toggleOldMessages() {
-      showOldMessages = !showOldMessages;
-
-      if (showOldMessages && lastVisible && oldMessagesCache.length === 0) {
-        const snapshot = await msgRef
-          .orderBy("time", "desc")
-          .startAfter(lastVisible)
-          .limit(1000)
-          .get();
-
-        const oldMessages = [];
-        snapshot.docs.forEach(doc => {
-          const data = doc.data();
-          if (!data.time) return;
-          oldMessages.unshift({
-            name: data.name,
-            message: data.message,
-            timeText: formatTimeAgo(data.time)
-          });
-        });
-
-        oldMessagesCache = oldMessages;
-      }
-
-      renderMessages(currentNewMessages, oldMessagesCache);
-    }
-
-    /* =========================
-       🎨 TEXT FORMAT
+       🎨 TEXT FORMAT（改行対応）
     ========================= */
     function formatText(text) {
       text = text
@@ -459,62 +423,40 @@
         .replace(/>/g, "&gt;");
 
       text = text
-        .replace(/&lt;ft&gt;(.*?)&lt;\/ft&gt;/g, "<strong>$1</strong>")
-        .replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/g, "<span class='blue'>$1</span>")
-        .replace(/&lt;r&gt;(.*?)&lt;\/r&gt;/g, "<span class='red'>$1</span>")
-        .replace(/&lt;y&gt;(.*?)&lt;\/y&gt;/g, "<span class='yellow'>$1</span>")
-        .replace(/&lt;g&gt;(.*?)&lt;\/g&gt;/g, "<span class='green'>$1</span>")
-        .replace(/&lt;o&gt;(.*?)&lt;\/o&gt;/g, "<span class='orange'>$1</span>");
+        .replace(/&lt;ft&gt;([\s\S]*?)&lt;\/ft&gt;/g, "<strong>$1</strong>")
+        .replace(/&lt;b&gt;([\s\S]*?)&lt;\/b&gt;/g, "<span class='blue'>$1</span>")
+        .replace(/&lt;r&gt;([\s\S]*?)&lt;\/r&gt;/g, "<span class='red'>$1</span>")
+        .replace(/&lt;y&gt;([\s\S]*?)&lt;\/y&gt;/g, "<span class='yellow'>$1</span>")
+        .replace(/&lt;g&gt;([\s\S]*?)&lt;\/g&gt;/g, "<span class='green'>$1</span>")
+        .replace(/&lt;o&gt;([\s\S]*?)&lt;\/o&gt;/g, "<span class='orange'>$1</span>");
+
+      // 改行コードを <br> に変換
+      text = text.replace(/\r?\n/g, "<br>");
 
       return text;
     }
 
     /* =========================
-       🧾 RENDER
-    ========================= */
-    function renderMessages(newMessages, oldMessages) {
-      const list = document.getElementById("messages");
-      list.innerHTML = "";
-
-      const allMessages = showOldMessages
-        ? [...oldMessages, ...newMessages]
-        : newMessages;
-
-      allMessages.forEach(item => {
-        const li = document.createElement("li");
-        const name = formatText(item.name);
-        const message = formatText(item.message);
-        li.innerHTML = `${name} : ${message} <span class="sabisii">${item.timeText}</span>`;
-        list.appendChild(li);
-      });
-    }
-
-    /* =========================
-       🔥 FIRESTORE
+       🔥 FIRESTORE（全件表示）
     ========================= */
     msgRef
-      .orderBy("time", "desc")
-      .limit(20)
+      .orderBy("time", "asc")
       .onSnapshot(snapshot => {
-        const newMessages = [];
+        const list = document.getElementById("messages");
+        list.innerHTML = "";
 
         snapshot.docs.forEach(doc => {
           const data = doc.data();
           if (!data.time) return;
 
-          newMessages.unshift({
-            name: data.name,
-            message: data.message,
-            timeText: formatTimeAgo(data.time)
-          });
+          const li = document.createElement("li");
+          const name = formatText(data.name || "名無し");
+          const message = formatText(data.message || "");
+          const timeText = formatTimeAgo(data.time);
+
+          li.innerHTML = `<strong>${name}</strong> <span class="sabisii">${timeText}</span><br>${message}`;
+          list.appendChild(li);
         });
-
-        currentNewMessages = newMessages;
-        renderMessages(currentNewMessages, oldMessagesCache);
-
-        if (snapshot.docs.length > 0 && !lastVisible) {
-          lastVisible = snapshot.docs[snapshot.docs.length - 1];
-        }
       });
 
     /* =========================
@@ -541,7 +483,7 @@
       document.getElementById("msg").value = "";
     }
 
-    /* Enter送信 */
+    /* Enter送信 / Shift+Enter改行 */
     document.getElementById("msg").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();

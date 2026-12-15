@@ -112,6 +112,10 @@
       filter: brightness(0.9);
     }
 
+    a {
+      color: #90caf9;
+    }
+
     .sabisii {
       color: #999;
       font-size: 0.85em;
@@ -171,7 +175,7 @@
   <div id="app" style="display:none;">
     <div class="main">
 
-      <h2>1H簡易掲示板(旧c33簡易掲示板) Ver-2.31</h2>
+      <h2>1H簡易掲示板(旧c33簡易掲示板) Ver-2.32</h2>
       <h4 id="userCount">現在の参加者数: ふぃっしゅ数バージョン7人 ※調整中</h4>
       <h2>高校卒業まで : <span id="countdown"></span></h2>
 
@@ -184,15 +188,14 @@
           アップデート情報
         </div>
         <div class="accordion-content">
-          <h3>Ver-2.31アップデート情報</h3>
+          <h3>Ver-2.32アップデート情報</h3>
           <ul>
             <li>・改行に対応しました（Shift + Enter で改行できます）</li>
-            <li>・すべての投稿を最初から表示するようにしました</li>
+            <li>・普段は最新20件を表示し、ボタンで全件表示できるように戻しました</li>
             <br>
             <li>・色付きタグ機能の説明を追加（サイト上部にあります）</li>
             <li>・テーマ色のランダム変化（読みづらい場合は再読み込みしてください）</li>
             <li>・二段階パスワード制の導入</li>
-            <li>・改行できるように変更</li>
             <li>・2026年の間だけ過去の投稿がすべて見れるように設定を変更</li>
             <br>
           </ul>
@@ -222,6 +225,8 @@
       </div>
 
       <h3>投稿フォーム</h3>
+
+      <button onclick="toggleOldMessages()">過去の投稿を表示 / 非表示</button>
 
       <div class="toukou">
         <input id="name" maxlength="15" placeholder="名前（15文字以内）">
@@ -291,8 +296,8 @@
         </div>
         <h5>chihiro ga tukuri masitayo.</h5>
         <h5>kotti mo mite ne. ↓</h5>
-        <a href="https://unityroom.com/games/my_ball_game">ボール転がす奴</a>
-        <a href="https://unityroom.com/games/zyanpumohituyou">ただあるくだけ。(噓)</a>
+        <a href="https://unityroom.com/games/my_ball_game" target="_blank" rel="noopener noreferrer">ボール転がす奴</a><br>
+        <a href="https://unityroom.com/games/zyanpumohituyou" target="_blank" rel="noopener noreferrer">ただあるくだけ。(噓)</a>
       </footer>
 
     </div>
@@ -394,8 +399,11 @@
     }
 
     /* =========================
-       📌 HELPERS
+       📌 STATE & HELPERS
     ========================= */
+    let showAllMessages = false;
+    let allLoadedMessages = [];
+
     function formatTimeAgo(timestamp) {
       if (!timestamp) return "不明";
       const now = Date.now();
@@ -430,33 +438,58 @@
         .replace(/&lt;g&gt;([\s\S]*?)&lt;\/g&gt;/g, "<span class='green'>$1</span>")
         .replace(/&lt;o&gt;([\s\S]*?)&lt;\/o&gt;/g, "<span class='orange'>$1</span>");
 
-      // 改行コードを <br> に変換
       text = text.replace(/\r?\n/g, "<br>");
 
       return text;
     }
 
     /* =========================
-       🔥 FIRESTORE（全件表示）
+       🧾 RENDER（通常20件 / ボタン押下で全件）
+    ========================= */
+    function renderMessages() {
+      const list = document.getElementById("messages");
+      list.innerHTML = "";
+
+      const targetMessages = showAllMessages
+        ? allLoadedMessages
+        : allLoadedMessages.slice(-20);
+
+      targetMessages.forEach(item => {
+        const li = document.createElement("li");
+        const name = formatText(item.name || "名無し");
+        const message = formatText(item.message || "");
+        li.innerHTML = `<strong>${name}</strong> <span class="sabisii">${item.timeText}</span><br>${message}`;
+        list.appendChild(li);
+      });
+    }
+
+    function toggleOldMessages() {
+      showAllMessages = !showAllMessages;
+      renderMessages();
+    }
+
+    /* =========================
+       🔥 FIRESTORE
     ========================= */
     msgRef
       .orderBy("time", "asc")
+      .limit(2000)
       .onSnapshot(snapshot => {
-        const list = document.getElementById("messages");
-        list.innerHTML = "";
+        const loaded = [];
 
         snapshot.docs.forEach(doc => {
           const data = doc.data();
           if (!data.time) return;
 
-          const li = document.createElement("li");
-          const name = formatText(data.name || "名無し");
-          const message = formatText(data.message || "");
-          const timeText = formatTimeAgo(data.time);
-
-          li.innerHTML = `<strong>${name}</strong> <span class="sabisii">${timeText}</span><br>${message}`;
-          list.appendChild(li);
+          loaded.push({
+            name: data.name,
+            message: data.message,
+            timeText: formatTimeAgo(data.time)
+          });
         });
+
+        allLoadedMessages = loaded;
+        renderMessages();
       });
 
     /* =========================
@@ -470,7 +503,7 @@
       if (!name || !msg) return;
 
       if (pass !== POST_PASSWORD) {
-        alert("投稿権限用パスワードが一致しません。");
+        alert("投稿権限用パスワードが一致しないんですけど");
         return;
       }
 
@@ -537,7 +570,7 @@
         document.getElementById("app").style.display = "block";
         localStorage.setItem("viewAuth", "ok");
       } else {
-        alert("パスワードが一致しません。");
+        alert("パスワードが一致しませんがなにか間違えてないですか？");
       }
     }
 

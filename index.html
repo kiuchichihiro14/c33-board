@@ -4,6 +4,7 @@
 <head>
   <title>chihiro簡易掲示板</title>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <style>
     /* =========================
@@ -23,6 +24,10 @@
       display: flex;
       justify-content: center;
       color: var(--text);
+    }
+
+    #app {
+      width: 100%;
     }
 
     .main {
@@ -70,6 +75,8 @@
       margin: 4px 0;
       padding: 8px;
       border-radius: 8px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     input,
@@ -152,11 +159,12 @@
 </head>
 
 <body>
-  <div id="lockScreen" style="text-align:center; margin-top:100px;">
+  <div id="lockScreen" style="text-align:center; margin-top:100px; width: 90%; max-width: 400px;">
     <h2>このサイトは非公開です</h2>
     <input id="sitePass" type="password" placeholder="閲覧パスワード">
     <button onclick="unlockSite()">入る</button>
   </div>
+
   <div id="app" style="display:none;">
     <div class="main">
 
@@ -177,17 +185,17 @@
           <ul>
             <li>・色付きタグ機能の説明を追加</li>
             <br>
-            <li>　サイト上部にあります。</li>
+            <li> サイト上部にあります。</li>
             <br>
             <li>・テーマ色のランダム変化</li>
             <br>
-            <li>　ページを最新するごとにテーマが変わります。</li>
-            <li>　テーマ色によっては一部の文章が読みづらくなっています。</li>
-            <li>　そのような場合にはページを最新してください。</li>
+            <li> ページを最新するごとにテーマが変わります。</li>
+            <li> テーマ色によっては一部の文章が読みづらくなっています。</li>
+            <li> そのような場合にはページを最新してください。</li>
             <br>
             <li>・二段階パスワード制の導入</li>
             <br>
-            <li>　サイトに入るためのパスワードと投稿権限用のパスワードを追加しました。</li>
+            <li> サイトに入るためのパスワードと投稿権限用のパスワードを追加しました。</li>
             <br>
           </ul>
 
@@ -220,7 +228,7 @@
       <button onclick="toggleOldMessages()">過去の投稿を表示 / 非表示</button>
 
       <div class="toukou">
-        <input id="name" placeholder="名前（15文字以内）">
+        <input id="name" maxlength="15" placeholder="名前（15文字以内）">
         <textarea id="msg" placeholder="メッセージ"></textarea>
         <input id="postPass" type="password" placeholder="投稿パスワード">
         <button onclick="sendMessage()">投稿</button>
@@ -315,7 +323,6 @@
     /* =========================
        🎨 THEME SYSTEM
     ========================= */
-
     const themes = [
       {
         name: "default",
@@ -375,29 +382,42 @@
       }
     ];
 
-    /* ★テーマ適用（ここだけ触ればOK） */
     function applyTheme(theme) {
       const root = document.documentElement;
-
       root.style.setProperty("--bg", theme.bg);
       root.style.setProperty("--panel", theme.panel);
       root.style.setProperty("--text", theme.text);
       root.style.setProperty("--accent", theme.accent);
     }
 
-    /* ★ランダムテーマ */
     function applyRandomTheme() {
       const theme = themes[Math.floor(Math.random() * themes.length)];
       applyTheme(theme);
     }
 
     /* =========================
-       📌 UI STATE
+       📌 UI STATE & HELPERS
     ========================= */
-
     let showOldMessages = false;
     let oldMessagesCache = [];
     let currentNewMessages = [];
+
+    function formatTimeAgo(timestamp) {
+      if (!timestamp) return "不明";
+      const now = Date.now();
+      const postedTime = timestamp.toDate().getTime();
+      let diffSec = Math.floor((now - postedTime) / 1000);
+      if (diffSec < 0) diffSec = 0;
+
+      const diffMin = Math.floor(diffSec / 60);
+      const diffHour = Math.floor(diffMin / 60);
+      const diffDay = Math.floor(diffHour / 24);
+
+      if (diffSec < 60) return `${diffSec}秒前`;
+      if (diffMin < 60) return `${diffMin}分前`;
+      if (diffHour < 24) return `${diffHour}時間前`;
+      return `${diffDay}日前`;
+    }
 
     /* =========================
        📌 OLD MESSAGE TOGGLE
@@ -405,46 +425,25 @@
     async function toggleOldMessages() {
       showOldMessages = !showOldMessages;
 
-      if (showOldMessages && lastVisible) {
+      if (showOldMessages && lastVisible && oldMessagesCache.length === 0) {
         const snapshot = await msgRef
           .orderBy("time", "desc")
           .startAfter(lastVisible)
-          .limit(20)
+          .limit(50)
           .get();
 
         const oldMessages = [];
-
         snapshot.docs.forEach(doc => {
           const data = doc.data();
           if (!data.time) return;
-
-          const now = Date.now();
-          const postedTime = data.time?.toDate()?.getTime();
-
-          let timeText = "不明";
-
-          if (postedTime) {
-            let diffSec = Math.floor((now - postedTime) / 1000);
-            if (diffSec < 0) diffSec = 0;
-
-            const diffMin = Math.floor(diffSec / 60);
-            const diffHour = Math.floor(diffMin / 60);
-            const diffDay = Math.floor(diffHour / 24);
-
-            if (diffSec < 60) timeText = `${diffSec}秒前`;
-            else if (diffMin < 60) timeText = `${diffMin}分前`;
-            else if (diffHour < 24) timeText = `${diffHour}時間前`;
-            else timeText = `${diffDay}日前`;
-          }
-
-          oldMessages.unshift(`${data.name}: ${data.message} (${timeText})`);
+          oldMessages.unshift({
+            name: data.name,
+            message: data.message,
+            timeText: formatTimeAgo(data.time)
+          });
         });
 
         oldMessagesCache = oldMessages;
-
-        if (snapshot.docs.length > 0) {
-          lastVisible = snapshot.docs[snapshot.docs.length - 1];
-        }
       }
 
       renderMessages(currentNewMessages, oldMessagesCache);
@@ -477,28 +476,16 @@
       const list = document.getElementById("messages");
       list.innerHTML = "";
 
-      function createMessageElement(text) {
-        const li = document.createElement("li");
-
-        const match = text.match(/^(.*?): (.*) \((.*)\)$/);
-
-        if (match) {
-          const name = formatText(match[1]);
-          const message = formatText(match[2]);
-          const time = match[3];
-
-          li.innerHTML = `${name} : ${message} <span class="sabisii">${time}</span>`;
-        }
-
-        return li;
-      }
-
       const allMessages = showOldMessages
         ? [...oldMessages, ...newMessages]
-        : newMessages.slice(-20);
+        : newMessages;
 
-      allMessages.forEach(t => {
-        list.appendChild(createMessageElement(t));
+      allMessages.forEach(item => {
+        const li = document.createElement("li");
+        const name = formatText(item.name);
+        const message = formatText(item.message);
+        li.innerHTML = `${name} : ${message} <span class="sabisii">${item.timeText}</span>`;
+        list.appendChild(li);
       });
     }
 
@@ -506,44 +493,29 @@
        🔥 FIRESTORE
     ========================= */
     msgRef
-      .orderBy("time","desc")
-      .limit(2000)
+      .orderBy("time", "desc")
+      .limit(20)
       .onSnapshot(snapshot => {
-      const newMessages = [];
+        const newMessages = [];
 
-      snapshot.docs.forEach(doc => {
-        const data = doc.data();
-        if (!data.time) return;
+        snapshot.docs.forEach(doc => {
+          const data = doc.data();
+          if (!data.time) return;
 
-        const now = Date.now();
-        const postedTime = data.time?.toDate()?.getTime();
+          newMessages.unshift({
+            name: data.name,
+            message: data.message,
+            timeText: formatTimeAgo(data.time)
+          });
+        });
 
-        let timeText = "不明";
+        currentNewMessages = newMessages;
+        renderMessages(currentNewMessages, oldMessagesCache);
 
-        if (postedTime) {
-          let diffSec = Math.floor((now - postedTime) / 1000);
-          if (diffSec < 0) diffSec = 0;
-
-          const diffMin = Math.floor(diffSec / 60);
-          const diffHour = Math.floor(diffMin / 60);
-          const diffDay = Math.floor(diffHour / 24);
-
-          if (diffSec < 60) timeText = `${diffSec}秒前`;
-          else if (diffMin < 60) timeText = `${diffMin}分前`;
-          else if (diffHour < 24) timeText = `${diffHour}時間前`;
-          else timeText = `${diffDay}日前`;
+        if (snapshot.docs.length > 0 && !lastVisible) {
+          lastVisible = snapshot.docs[snapshot.docs.length - 1];
         }
-
-        newMessages.unshift(`${data.name}: ${data.message} (${timeText})`);
       });
-
-      currentNewMessages = newMessages;
-      renderMessages(currentNewMessages, oldMessagesCache);
-
-      if (snapshot.docs.length > 0) {
-        lastVisible = snapshot.docs[snapshot.docs.length - 1];
-      }
-    });
 
     /* =========================
        📤 SEND MESSAGE
@@ -551,8 +523,14 @@
     function sendMessage() {
       const name = document.getElementById("name").value.trim();
       const msg = document.getElementById("msg").value.trim();
+      const pass = document.getElementById("postPass").value;
 
       if (!name || !msg) return;
+
+      if (pass !== POST_PASSWORD) {
+        alert("投稿権限用パスワードが一致しません。");
+        return;
+      }
 
       msgRef.add({
         name,
@@ -600,40 +578,13 @@
     /* =========================
        🚀 INIT
     ========================= */
-    window.addEventListener("load", () => {
-      applyRandomTheme();
-    });
-
     function toggleAccordion(element) {
       const content = element.nextElementSibling;
-
       if (content.style.maxHeight) {
         content.style.maxHeight = null;
       } else {
         content.style.maxHeight = content.scrollHeight + "px";
       }
-    }
-
-    function sendMessage() {
-      const name = document.getElementById("name").value.trim();
-      const msg = document.getElementById("msg").value.trim();
-      const pass = document.getElementById("postPass").value;
-
-      if (!name || !msg) return;
-
-      // 🔒 パスワードチェック
-      if (pass !== POST_PASSWORD) {
-        alert("投稿権限用パスワードが一致しません。");
-        return;
-      }
-
-      msgRef.add({
-        name,
-        message: msg,
-        time: firebase.firestore.FieldValue.serverTimestamp()
-      });
-
-      document.getElementById("msg").value = "";
     }
 
     function unlockSite() {
@@ -642,14 +593,12 @@
       if (input === VIEW_PASSWORD) {
         document.getElementById("lockScreen").style.display = "none";
         document.getElementById("app").style.display = "block";
-
         localStorage.setItem("viewAuth", "ok");
       } else {
         alert("パスワードが一致しません。");
       }
     }
 
-    /* 自動ログイン */
     window.addEventListener("load", () => {
       applyRandomTheme();
 
